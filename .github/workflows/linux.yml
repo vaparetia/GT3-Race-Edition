@@ -1,0 +1,63 @@
+name: linux
+
+# Downloadable Linux builds for x86_64 and arm64: open a run of this workflow and take
+# gt3r-linux-<arch> from its Artifacts. Nothing is published as a GitHub Release.
+#
+# The packages match build.yml's job `package`: SDL built from source, no game data, and built on
+# Ubuntu 22.04 for its older glibc (2.35), so they run on more distributions.
+
+on:
+  push:
+    branches: ['**'] # (not tags: build.yml packages those)
+    paths-ignore: ['**.md', 'docs/**', 'pictures/**']
+  workflow_dispatch:
+
+# A branch's newer push cancels its run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: ubuntu-22.04
+          - arch: arm64
+            os: ubuntu-22.04-arm
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PKG: gt3r-linux-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libwayland-dev libdecor-0-dev libxkbcommon-dev libegl1-mesa-dev libdrm-dev libgbm-dev \
+            libudev-dev libdbus-1-dev zlib1g-dev
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGT3R_FETCH_SDL=ON
+      - name: Build game, tools and tests
+        run: cmake --build build --parallel 4 --target gt3r gt3tool gt3r_tests
+      - name: Unit tests (no disc image)
+        run: ctest --test-dir build --output-on-failure
+      - name: Package
+        run: |
+          cmake --install build --prefix "dist/$PKG"
+          cp recomplauncher.json "dist/$PKG/"
+          "dist/$PKG/bin/gt3r" --help
+          tar -C dist -czf "$PKG.tar.gz" "$PKG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PKG }}
+          path: ${{ env.PKG }}.tar.gz
+          if-no-files-found: error

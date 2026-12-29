@@ -169,7 +169,7 @@ braking slip times G g, the share of pressure the ABS takes off), the throttle's
 edge of grip (`VehicleTelemetry::traction_level`, from `exact_telemetry`: the slip and the
 slip-angle force as shares of the tyre's best, see docs/INPUT.md), neither while the
 computer drives; Xbox impulse triggers as levels, a DualSense's as
-adaptive-trigger vibrations (`ffb::brake_trigger_effect`, `throttle_trigger_effect`), as
+adaptive-trigger vibrations in place of its resistance (`ffb::brake_trigger_effect`, `throttle_trigger_effect`), as
 SDL's trigger rumble does nothing there.
 
 ## Rendering

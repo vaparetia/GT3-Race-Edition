@@ -2269,16 +2269,22 @@ private:
             apply(n);
         });
         size_t base = rows_.size();
-        toggle("Trigger effects", "DualSense brake resistance, ABS pulse and edge-of-grip buzz; Xbox impulse triggers.", c.triggers,
+        toggle("Trigger effects", "DualSense brake and throttle resistance, ABS pulse and edge-of-grip buzz; Xbox impulse triggers.", c.triggers,
                           [apply, c](bool v) {
                               ForceFeedbackConfig n = c;
                               n.triggers = v;
                               apply(n);
                           });
-        slider("Trigger resistance", "The brake trigger: how hard a DualSense's pushes back, how strongly an Xbox pad's throbs.",
+        slider("Brake resistance", "The brake trigger: how hard a DualSense's pushes back, how strongly an Xbox pad's throbs.",
                           c.trigger_force, 0, 1, 0.05f, percent(c.trigger_force), [apply, c](float v) {
                               ForceFeedbackConfig n = c;
                               n.trigger_force = v;
+                              apply(n);
+                          });
+        slider("Throttle resistance", "How hard a DualSense's throttle trigger pushes back (0: not at all).",
+                          c.throttle_force, 0, 1, 0.05f, percent(c.throttle_force), [apply, c](float v) {
+                              ForceFeedbackConfig n = c;
+                              n.throttle_force = v;
                               apply(n);
                           });
         slider("Throttle buzz", "How strongly the throttle trigger buzzes at the edge of grip (0: not at all).",
@@ -2335,13 +2341,13 @@ private:
                               n.invert = v;
                               apply(n);
                           });
-        // base+0 triggers, +1 resistance, +2 throttle buzz, +3 wheel, +4 mode, +5 strength, +6 steering, +7 spring,
-        // +8 understeer, +9 invert.
-        for (size_t i = base; i < base + 10; ++i) rows_[i].enabled = c.enabled;
-        if (!c.triggers) rows_[base + 1].enabled = rows_[base + 2].enabled = false;
+        // base+0 triggers, +1 brake resistance, +2 throttle resistance, +3 throttle buzz, +4 wheel, +5 mode,
+        // +6 strength, +7 steering, +8 spring, +9 understeer, +10 invert.
+        for (size_t i = base; i < base + 11; ++i) rows_[i].enabled = c.enabled;
+        if (!c.triggers) rows_[base + 1].enabled = rows_[base + 2].enabled = rows_[base + 3].enabled = false;
         if (!c.wheel)
-            for (size_t i = base + 4; i < base + 10; ++i) rows_[i].enabled = false;
-        if (c.gt3_wheel()) rows_[base + 8].enabled = false;
+            for (size_t i = base + 5; i < base + 11; ++i) rows_[i].enabled = false;
+        if (c.gt3_wheel()) rows_[base + 9].enabled = false;
         info("Device (player 1)", app.input().device_name(0),
              "Effects are felt while driving.");
     }

@@ -85,6 +85,7 @@ ForceFeedbackConfig ForceFeedbackConfig::load(const IniDocument& ini) {
     c.strength = parse_float(get("strength"), c.strength, 0.0f, 2.0f);
     c.spring = parse_float(get("spring"), c.spring, 0.0f, 1.0f);
     c.trigger_force = parse_float(get("trigger_force"), c.trigger_force, 0.0f, 1.0f);
+    c.throttle_force = parse_float(get("throttle_force"), c.throttle_force, 0.0f, 1.0f);
     c.throttle_buzz = parse_float(get("throttle_buzz"), c.throttle_buzz, 0.0f, 1.0f);
     c.steering = parse_float(get("steering"), c.steering, 0.0f, 1.0f);
     c.understeer = parse_float(get("understeer"), c.understeer, 0.0f, 1.0f);
@@ -103,6 +104,7 @@ void ForceFeedbackConfig::save(IniDocument& ini) const {
     ini.set("ffb", "spring", fmt(spring));
     ini.set("ffb", "understeer", fmt(understeer));
     ini.set("ffb", "trigger_force", fmt(trigger_force));
+    ini.set("ffb", "throttle_force", fmt(throttle_force));
     ini.set("ffb", "throttle_buzz", fmt(throttle_buzz));
     ini.set("ffb", "invert", invert ? "on" : "off");
 }
@@ -141,7 +143,10 @@ TriggerEffect brake_trigger_effect(const ForceFeedbackState& s, const ForceFeedb
 TriggerEffect throttle_trigger_effect(const ForceFeedbackState& s, const ForceFeedbackConfig& c) {
     if (!c.enabled || !c.triggers || !s.triggers_on) return trigger_off();
     const float level = std::round(std::clamp(s.traction, 0.0f, 1.0f) / kThrottleStep) * kThrottleStep;
-    return trigger_vibration(0.1f, kThrottleHz, level * c.throttle_buzz); // the edge of grip under the finger, by its level
+    const float buzz = level * c.throttle_buzz;
+    if (buzz > 0) return trigger_vibration(kThrottleStart, kThrottleHz, buzz); // the edge of grip under the finger, by its level
+    // A pedal spring, the same at every speed: a force that changed on its own would move the throttle.
+    return trigger_resistance(kThrottleStart, c.throttle_force);
 }
 
 ThrottleFeel felt_traction(ThrottleFeel f, float traction, float dt) {
@@ -451,7 +456,12 @@ void ForceFeedback::send_triggers(Dev& d, const ffb::TriggerEffect& left, const 
     const bool playing = SDL_GetTicks() - d.rumble_ticks < 200;
     const ffb::Ds5Packet pkt = ffb::ds5_trigger_packet(left, right, playing ? d.rumble_low : 0, playing ? d.rumble_high : 0,
                                                        ds5_improved_rumble(d.gamepad));
-    SDL_SendGamepadEffect(d.gamepad, pkt.data(), int(pkt.size()));
+    if (SDL_SendGamepadEffect(d.gamepad, pkt.data(), int(pkt.size())) || d.triggers_failed) return;
+    d.triggers_failed = true;
+    LOG_WARN("DualSense: no trigger effects: %s", SDL_GetError());
+#ifdef __linux__
+    LOG_WARN("DualSense: they need read and write access to the controller's /dev/hidraw device (docs/INPUT.md, Force feedback)");
+#endif
 }
 
 void ForceFeedback::rumbling(SDL_JoystickID id, u8 low, u8 high) {

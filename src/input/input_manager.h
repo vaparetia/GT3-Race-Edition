@@ -238,6 +238,13 @@ public:
     // centre swung the steering, and its force feedback with it (it oscillated at rest, issue 134).
     // Here the centre is at most ~3.7 times linear (curve 0.1).
     static float curved_steering(float x, float curve);
+    // [playerN] brake_curve / wheel_brake_curve: the race's brake follows an analog input's travel through
+    // the same curve (above 1: gentler at the start of the pull; all the way stays full braking). Keys,
+    // buttons and the touch pedals are left as they are. A wheel has its own, linear unless set; these get
+    // and set the one in use.
+    static constexpr float kBrakeCurveMin = 0.5f, kBrakeCurveMax = 2.5f, kBrakeCurveDefault = 1.6f;
+    float brake_curve(int player) const { return brake_curve(players_[player]); }
+    void set_brake_curve(int player, float curve);
     // [playerN] steering_deadzone / wheel_steering_deadzone: how far Steer's stick or wheel axis
     // moves off the centre before the race steers (a fraction of its range; in races this takes the
     // place of those bindings' `deadzone`, the menus keep theirs). A wheel (wheel_steering) has its
@@ -373,6 +380,7 @@ private:
         std::string rumble_mode = "auto"; // [playerN] rumble
         float rumble_strength = 1.0f;     // [playerN] rumble_strength
         float steering_curve = 1.0f, wheel_steering_curve = 1.0f; // [playerN]
+        float brake_curve = kBrakeCurveDefault, wheel_brake_curve = 1.0f; // [playerN]
         float steering_deadzone = kStickDeadzone, wheel_steering_deadzone = 0.0f; // [playerN]
         MouseSteering mouse_steering = MouseSteering::Off; // [playerN] mouse_steering
         float mouse_width = 0.5f;                          // [playerN] mouse_steering_width
@@ -421,6 +429,7 @@ private:
     bool idle_centred(const Player& p, const Device* dev, const InputSource& source) const;
     bool wheel_steering(const Player& p) const;
     float steering_curve(const Player& p) const;
+    float brake_curve(const Player& p) const;
     float steering_deadzone(const Player& p) const;
     // The source's value, or nothing when it can't be read: its device, axis, button or hat
     // isn't connected, or it is a key (or mouse button) and `keyboard` is off.

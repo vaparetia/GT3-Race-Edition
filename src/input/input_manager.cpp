@@ -166,6 +166,8 @@ void InputManager::load(const IniDocument& cfg) {
         p.rumble_strength = rumble_strength_value(parse_range(cfg.get(sec, "rumble_strength"), 1.0f, -HUGE_VALF, HUGE_VALF));
         p.steering_curve = parse_curve(cfg.get(sec, "steering_curve"));
         p.wheel_steering_curve = parse_curve(cfg.get(sec, "wheel_steering_curve"));
+        p.brake_curve = parse_range(cfg.get(sec, "brake_curve"), kBrakeCurveDefault, kBrakeCurveMin, kBrakeCurveMax);
+        p.wheel_brake_curve = parse_range(cfg.get(sec, "wheel_brake_curve"), 1.0f, kBrakeCurveMin, kBrakeCurveMax);
         p.steering_deadzone = parse_deadzone(cfg.get(sec, "steering_deadzone"), kStickDeadzone);
         p.wheel_steering_deadzone = parse_deadzone(cfg.get(sec, "wheel_steering_deadzone"), 0.0f);
         const std::string mouse = to_lower(cfg.get(sec, "mouse_steering").value_or("off"));
@@ -201,6 +203,8 @@ void InputManager::save(IniDocument& cfg) const {
         cfg.set(sec, "rumble_strength", format_hundredths(p.rumble_strength));
         cfg.set(sec, "steering_curve", format_hundredths(p.steering_curve));
         cfg.set(sec, "wheel_steering_curve", format_hundredths(p.wheel_steering_curve));
+        cfg.set(sec, "brake_curve", format_hundredths(p.brake_curve));
+        cfg.set(sec, "wheel_brake_curve", format_hundredths(p.wheel_brake_curve));
         cfg.set(sec, "steering_deadzone", format_hundredths(p.steering_deadzone));
         cfg.set(sec, "wheel_steering_deadzone", format_hundredths(p.wheel_steering_deadzone));
         cfg.set(sec, "mouse_steering", p.mouse_steering == MouseSteering::Pedals  ? "pedals"
@@ -599,6 +603,16 @@ void InputManager::set_steering_curve(int player, float curve) {
     (wheel_steering(p) ? p.wheel_steering_curve : p.steering_curve) = curve;
 }
 
+float InputManager::brake_curve(const Player& p) const {
+    return wheel_steering(p) ? p.wheel_brake_curve : p.brake_curve;
+}
+
+void InputManager::set_brake_curve(int player, float curve) {
+    Player& p = players_[player];
+    curve = std::clamp(std::round(curve * 100.0f) / 100.0f, kBrakeCurveMin, kBrakeCurveMax);
+    (wheel_steering(p) ? p.wheel_brake_curve : p.brake_curve) = curve;
+}
+
 float InputManager::curved_steering(float x, float curve) {
     if (curve == 1.0f) return x;
     constexpr float a = 0.1f;
@@ -980,6 +994,7 @@ void InputManager::evaluate_profile(const Player& p, const Device* dev, bool key
     float axis_val[kPadAxisCount] = {};
     u8 extra = 0; // the app's own controls (input/extra_controls.h)
     if (ramps.size() != prof.bindings.size()) ramps.assign(prof.bindings.size(), 0.0f);
+    const float brake = race ? brake_curve(p) : 1.0f;
     const float steer_deadzone = race ? steering_deadzone(p) : 0.0f;
 
     for (size_t bi = 0; bi < prof.bindings.size(); ++bi) {
@@ -1026,8 +1041,9 @@ void InputManager::evaluate_profile(const Player& p, const Device* dev, bool key
             if (std::clamp(v, 0.0f, 1.0f) > thr && b.target.extra < 8) extra = u8(extra | (1u << b.target.extra));
         } else if (b.target.kind == PadTarget::Kind::Button) {
             size_t i = static_cast<size_t>(b.target.button);
-            float bv = std::clamp(v, 0.0f, 1.0f);
-            button_val[i] = std::max(button_val[i], bv);
+            float bv = std::clamp(v, 0.0f, 1.0f); // (the press goes by the travel, before the brake's curve)
+            const bool curved = race && b.source.is_analog() && b.target.button == PadButton::Square;
+            button_val[i] = std::max(button_val[i], curved ? curved_steering(bv, brake) : bv);
             float thr = o.threshold > 0.0f   ? o.threshold
                         : !b.source.is_analog() ? 0.0f
                         : race && race_pedal(b) ? kRacePedalPress

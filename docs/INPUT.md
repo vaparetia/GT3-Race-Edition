@@ -226,7 +226,7 @@ an action (Reverse, say) takes it off the one it had (shift); clearing Shift up
 or down, or rebinding it to another button, takes shift off the paddle.
 
 The **Settings** screen (Controls, Rumble & FFB and Touch pages) edits the
-`[playerN]` controller/keyboard/race/rumble/rumble_strength/steering curve keys and bindings (and `[player1]
+`[playerN]` controller/keyboard/race/rumble/rumble_strength/steering curve/brake curve keys and bindings (and `[player1]
 phone_vibration` on Android), every `[ffb]` key and every `[touch]` key
 described below, and applies them immediately.
 
@@ -250,6 +250,8 @@ rumble = auto          ; race rumble: auto (modern) | modern | gt3 (see Native f
 rumble_strength = 1.00 ; race rumble strength, 0..2 (0: off; triggers and wheels stay on)
 steering_curve = 1.00  ; race steering = |x|^curve, 0.5..2.5 (see Race controls)
 wheel_steering_curve = 1.00 ; the same for a wheel
+brake_curve = 1.60     ; race braking over an analog input's travel, 0.5..2.5 (1: linear; see Race controls)
+wheel_brake_curve = 1.00 ; the same for a wheel
 steering_deadzone = 0.08 ; race steering's dead zone, 0..0.3 (see Race controls)
 wheel_steering_deadzone = 0.00 ; the same for a wheel
 phone_vibration = off  ; Android, player 1 only: rumble on the device's own motor (see Native features)
@@ -423,7 +425,7 @@ pressure steers with GT3's digital turn-in, R2 / L2 shift; a wheel as
 GT3's steering wheel). **Analog response** (Settings > Controls, `[race]
 analog_response`): `linear` (default) makes every analog input, sticks, triggers
 and pressure buttons, wheels, touch and tilt, steer, accelerate, brake and pull
-the handbrake exactly as far as it is moved, after GT3's own shaping (from its
+the handbrake exactly as far as it is moved (the brake through its curve, below), after GT3's own shaping (from its
 least step: 10 % of a pedal); `original` keeps GT3's DualShock 2 curves as they
 are (no steering over the stick's inner 29 %, full lock from 88 %; full throttle
 from 18 % of the pressure range, brake 33 %, handbrake 10 %). With `linear` the
@@ -443,6 +445,15 @@ wheel's force feedback oscillated around the centre). Above 1 is finer near the
 centre (a wheel set to a small rotation); below 1 is quicker off it (a large
 rotation). Full lock stays at the end of the travel. The menus read the input as
 it is.
+
+**Brake curve** (Settings > Controls, per player: `[playerN] brake_curve`, and
+`wheel_brake_curve` while a wheel steers) shapes an analog input on Brake the same
+way, before GT3's pad read (0.5..2.5, 1 = as far as it is pressed). Above 1 a light
+press brakes less, and all the way down is still full braking. Controllers start at
+1.6: a quarter of a trigger's travel brakes 14 %, half 37 %, three quarters 65 %.
+Wheels start at 1. GT3's least step (10 %) stays, so the first fifth of the travel
+at 1.6 brakes 10 %. Keys, buttons without pressure and the touch pedals are not
+curved.
 
 **Steering dead zone** (Settings > Controls, per player: `[playerN]
 steering_deadzone`, and `wheel_steering_deadzone` while a wheel steers) is how far

@@ -1717,11 +1717,36 @@ TEST(input_triggers_race_pedal_threshold) {
         const PadState& race = in.race_pad(0);
         CHECK(race.down(PadButton::Cross) && race.down(PadButton::Square));
         CHECK(race.press(PadButton::Cross) >= 12 && race.press(PadButton::Cross) <= 14);
-        CHECK(race.press(PadButton::Square) >= 12 && race.press(PadButton::Square) <= 14);
+        CHECK(race.press(PadButton::Square) >= 4 && race.press(PadButton::Square) <= 6); // the brake's curve
         CHECK(!in.pad(0).down(PadButton::L2) && !in.pad(0).down(PadButton::R2)); // the menus: not yet
         triggers(0.2f);
         frame();
         CHECK(in.pad(0).down(PadButton::L2) && in.pad(0).down(PadButton::R2));
+
+        // The brake curve: gentler at the start by default, the throttle left as it is, full at the end.
+        CHECK(in.brake_curve(0) == InputManager::kBrakeCurveDefault);
+        triggers(0.25f);
+        frame();
+        CHECK(std::abs(int(race.press(PadButton::Square)) - 36) <= 1); // 14 %
+        CHECK(std::abs(int(race.press(PadButton::Cross)) - 64) <= 1);
+        triggers(0.5f);
+        frame();
+        CHECK(std::abs(int(race.press(PadButton::Square)) - 93) <= 1); // 37 %
+        CHECK(std::abs(int(race.press(PadButton::Cross)) - 128) <= 1);
+        in.set_brake_curve(0, 1.0f); // linear
+        frame();
+        CHECK(std::abs(int(race.press(PadButton::Square)) - 128) <= 1);
+        in.set_brake_curve(0, 9.0f);
+        CHECK(in.brake_curve(0) == InputManager::kBrakeCurveMax);
+        triggers(1.0f);
+        frame();
+        CHECK(race.press(PadButton::Square) == 255 && race.press(PadButton::Cross) == 255);
+        IniDocument cfg;
+        in.save(cfg);
+        CHECK(cfg.get("player1", "brake_curve") == "2.50" && cfg.get("player1", "wheel_brake_curve") == "1.00");
+        InputManager again;
+        again.load(cfg);
+        CHECK(again.brake_curve(0) == InputManager::kBrakeCurveMax);
         in.set_background(false);
     }
     if (gp) SDL_CloseGamepad(gp);

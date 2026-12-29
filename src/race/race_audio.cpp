@@ -90,6 +90,12 @@ std::vector<RaceMusic::Action> RaceMusic::decide(const Cues& c, bool music_playi
         music_playing = false;
     }
     if (c.menu != Menu::None) return out;
+    // Ours: a run entered with no quick menu (the Time Trial page's) can begin with the menus' music
+    // still sounding: it stops, or the run's songs would wait for its end.
+    if (first && music_playing) {
+        out.push_back({Op::Stop});
+        music_playing = false;
+    }
     if (c.paused != was_paused_) {
         out.push_back({c.paused ? Op::Pause : Op::Resume});
         was_paused_ = c.paused;

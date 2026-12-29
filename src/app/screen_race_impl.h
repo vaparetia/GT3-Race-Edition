@@ -541,6 +541,7 @@ private:
     // Held, each keeps skipping (race::SongSkipHold).
     void song_controls(App& app, double dt);
     void skip_song(App& app, int dir);
+    bool song_panel_tap(App& app, const PointerInput::Action& a);
     static constexpr double kSongShown = 4.0; // seconds a skip while driving shows the new song
     // The race song (RaceMusic::now_playing) at the bottom of the screen: on the pause screen with
     // L1 / R1 to skip (`controls`), or after a skip; nothing with Settings' Song on the pause screen off.
@@ -1778,7 +1779,7 @@ private:
     double song_shown_ = 0; // draw_song after a skip while driving: seconds left
     race::SongSkipHold song_hold_, pause_song_hold_; // the song controls / the pause screen's L1 / R1 held
     // The song panel as draw_song last drew it with its controls (UI units; w 0: none), and its
-    // Previous / Next ends' width: the video export's setup taps them.
+    // Previous / Next ends' width: the pause screen and the video export's setup take taps on it (song_panel_tap).
     struct SongPanel {
         float x = 0, y = 0, w = 0, h = 0, side = 0;
     } song_panel_;

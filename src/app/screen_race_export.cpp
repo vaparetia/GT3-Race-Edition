@@ -168,11 +168,7 @@ bool RaceScreen::export_setup_pointer(App& app) {
         if (a.kind != K::Hover && a.kind != K::Click) continue;
         // The song panel under the menu: a tap on its Previous half or its Next half skips, as
         // L1 / R1 do.
-        const SongPanel& sp = song_panel_;
-        if (a.kind == K::Click && sp.w > 0 && a.y >= sp.y && a.y < sp.y + sp.h && a.x >= sp.x && a.x < sp.x + sp.w) {
-            skip_song(app, a.x < sp.x + sp.w / 2 ? -1 : 1);
-            continue;
-        }
+        if (song_panel_tap(app, a)) continue;
         if (a.x < x || a.x >= x + kSetupW) continue;
         const int row = int(std::floor((a.y - (y + kRowTop - 3)) / kRowStep));
         if (row < 0 || row >= kExportSetupRows) continue;

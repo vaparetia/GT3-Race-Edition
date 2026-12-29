@@ -231,6 +231,10 @@ run-up) only stops the music; the race songs follow at the signal. Closing
 it into a run with no hold stops the menu's music, and the first race song
 follows on the next frame.
 
+**With no quick menu (ours).** A run entered straight from a menu page (the
+Time Trial page's) stops the menus' music on its first frame; its own start
+jingle or race song then plays as above.
+
 The start type comes from the event (`music_start_type_`, set from the
 event's start record in `screen_race_setup.cpp`) and defaults to 2.
 

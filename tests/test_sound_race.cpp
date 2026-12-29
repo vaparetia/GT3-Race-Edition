@@ -572,6 +572,24 @@ TEST(sound_race_music_cues) {
         c.menu = RaceMusic::Menu::None;
         CHECK((m.decide(c, true) == V{A{Op::Stop}}));
     }
+    {   // Entered with no quick menu while the menus' music plays (the Time Trial page): it stops.
+        RaceMusic m;
+        RaceMusic::Cues c;
+        c.start_type = 0;
+        CHECK((m.decide(c, true) == V{A{Op::Stop}, A{Op::Play, bgm::kRace, false, bgm::kRaceSongVolume}}));
+        CHECK(m.decide(c, true).empty()); // the race song plays on
+        m.reset();
+        c.start_type = 3;
+        c.holding = true; // a flying start's run-up: silence until the line
+        CHECK((m.decide(c, true) == V{A{Op::Stop}}));
+        CHECK(m.decide(c, false).empty());
+        c.holding = false;
+        CHECK((m.decide(c, false) == V{A{Op::Play, bgm::kRace, false, bgm::kRaceSongVolume}}));
+        m.reset();
+        c.start_type = 1;
+        c.holding = true;
+        CHECK((m.decide(c, true) == V{A{Op::Stop}, A{Op::Play, bgm::kStartShort, false}}));
+    }
     {   // A licence test from rest (start type 1): a pass plays only the medal jingle.
         RaceMusic m;
         RaceMusic::Cues c;

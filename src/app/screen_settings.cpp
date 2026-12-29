@@ -1496,6 +1496,20 @@ private:
                            a->save_config();
                        });
             }
+            if (!in.keyboard_only(p)) {
+                const float c = in.brake_curve(p);
+                char text[24];
+                std::snprintf(text, sizeof(text), std::fabs(c - 1.0f) < 0.005f ? "%.1f (linear)" : "%.1f", double(c));
+                slider(in.wheel_steering(p) ? "Wheel brake curve" : "Brake curve",
+                       "Races. 1.0 brakes as far as you press. Higher: a light press brakes less. Lower: it brakes "
+                       "more. All the way down is always full braking. A wheel and other controllers each keep "
+                       "their own.",
+                       c, InputManager::kBrakeCurveMin, InputManager::kBrakeCurveMax, 0.1f, text,
+                       [a, p](float v) {
+                           a->input().set_brake_curve(p, v);
+                           a->save_config();
+                       });
+            }
 #if !GT3R_XR
             if (!platform::is_mobile()) {
                 using MS = InputManager::MouseSteering;

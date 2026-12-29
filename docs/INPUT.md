@@ -507,7 +507,7 @@ force, impacts, the edge of grip under throttle) and each player's device turns 
 
 | Device | Effect |
 |---|---|
-| DualSense (PS5) | Adaptive triggers. The one bound to the brake (Square): resistance after 20 % of travel, lighter at low speed; an 18 Hz vibration while the ABS is working, by its level from zero. The one bound to the throttle (Cross): a 60 Hz buzz as the driven wheels near the edge of their grip, by the traction level in eighths, up to `throttle_buzz` at full (half by default; a higher buzz and a lighter one move the trigger, and so the throttle, less). The level the buzz follows rises in a tenth of a second and falls in a quarter, starts at an eighth, and stays on until the traction level has been zero for 0.3 s: at a tire's best the level flickers on and off tick to tick, and each start of the buzz would kick the trigger. Both sent in one packet with `SDL_SendGamepadEffect`, only when an effect changes (SDL's trigger rumble does nothing on a DualSense). The packet carries the motors' rumble as SDL's own packets do: without it the controller switches back to its audio haptics and the rumble stops until the next change. A DualSense plays the small motor (the right grip) much lighter than the large one, so its level is sent 1.75 times stronger (at most full; `dualsense_rumble`), and Modern's lean is milder there (see Rumble) |
+| DualSense (PS5) | Adaptive triggers. The one bound to the brake (Square): resistance after 20 % of travel, lighter at low speed; an 18 Hz vibration while the ABS is working, by its level from zero. The one bound to the throttle (Cross): a lighter resistance after 10 % of travel (`throttle_force`), the same at every speed, and a 60 Hz buzz as the driven wheels near the edge of their grip, by the traction level in eighths, up to `throttle_buzz` at full (half by default; a higher buzz and a lighter one move the trigger, and so the throttle, less). The level the buzz follows rises in a tenth of a second and falls in a quarter, starts at an eighth, and stays on until the traction level has been zero for 0.3 s: at a tire's best the level flickers on and off tick to tick, and each start of the buzz would kick the trigger. A trigger plays one effect at a time: the vibration and the buzz take the resistance's place while they last. Both triggers go in one packet with `SDL_SendGamepadEffect`, only when an effect changes (SDL's trigger rumble does nothing on a DualSense). The packet carries the motors' rumble as SDL's own packets do: without it the controller switches back to its audio haptics and the rumble stops until the next change. A DualSense plays the small motor (the right grip) much lighter than the large one, so its level is sent 1.75 times stronger (at most full; `dualsense_rumble`), and Modern's lean is milder there (see Rumble) |
 | Xbox One/Series | Impulse triggers (`SDL_RumbleGamepadTriggers`), each level played as 0.3 + 0.7 × the level: the small motors hardly turn at the bottom of their range. The brake's throbs at 10 Hz while the ABS is working, between that and 40 % of it (not on and off: a short pulse ends before the motor has spun up); the throttle's holds the traction level. `trigger_force` scales the brake's and `throttle_buzz` the throttle's: the defaults play the levels as they are, 0 none |
 | Wheels with force feedback | SDL haptics: GT3's own steering-wheel force as a constant force, sent at each of its 1/127 steps, over a spring, shaped by **Wheel force** (below). The wheel's own autocentre is switched off while driving. Such a wheel gets no DS2 rumble: SDL's joystick rumble on Windows (DirectInput) and macOS resets the wheel's force feedback when it starts, which removed these effects at the start of every race (issue 119) |
 
@@ -552,6 +552,12 @@ mode), G27, G25 or Driving Force GT on USB gets it from SDL's own Logitech drive
 the wheel directly: the first time, Android asks whether GT3 Revisited may use the wheel. Refused,
 and on other wheels, the wheel steers without force feedback.
 
+**DualSense on Linux:** the trigger effects need read and write access to the controller's
+`/dev/hidraw` device. Without it the controller still steers and rumbles, through the kernel's driver, but
+its triggers stay plain, and the log says `DualSense: no trigger effects`. Valve's udev rules give the
+access: install the distribution's `steam-devices` package (many install it with Steam) and reconnect the
+controller. Started from Steam, turn Steam Input off for the game, which can show it an Xbox controller instead.
+
 Effects stop by themselves ~0.25 s after the last update (pause, menus).
 The brake and throttle triggers are found from the race bindings: whichever of
 `pad.lefttrigger` / `pad.righttrigger` drives Square (brake) and Cross (accelerate).
@@ -567,6 +573,7 @@ steering = 1.00        ; steering force, 0..1
 spring = 0.60          ; centring spring, 0..1 (Modern: at speed)
 understeer = 0.50      ; Modern: force taken off at full understeer, 0..1
 trigger_force = 0.60   ; DualSense brake resistance, Xbox brake trigger's ABS throb, 0..1 (0: none)
+throttle_force = 0.30  ; DualSense throttle resistance, 0..1 (0: none)
 throttle_buzz = 0.50   ; the throttle trigger's buzz at the edge of grip, DualSense and Xbox, 0..1 (0: none)
 invert = off           ; flip the wheel's steering force if it pulls the wrong way
 ```

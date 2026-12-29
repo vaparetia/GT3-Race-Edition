@@ -43,7 +43,10 @@ TEST(ffb_dualsense_brake_trigger) {
 TEST(ffb_dualsense_throttle_trigger) {
     ForceFeedbackConfig c;
     ForceFeedbackState s;
-    CHECK(ffb::throttle_trigger_effect(s, c) == ffb::trigger_off()); // grip to spare: free
+    const ffb::TriggerEffect spring = ffb::throttle_trigger_effect(s, c);
+    CHECK(spring[0] == 0x01 && spring[2] == u8(std::lround(0.3f * 255))); // grip to spare: throttle_force's resistance
+    s.speed_kmh = 200;
+    CHECK(ffb::throttle_trigger_effect(s, c) == spring); // the same at every speed
     s.traction = ffb::kThrottleStep;
     ffb::TriggerEffect light = ffb::throttle_trigger_effect(s, c);
     CHECK(light[0] == 0x06 && light[1] == ffb::kThrottleHz && light[2] == 4); // a buzz nearing the edge of grip
@@ -54,7 +57,12 @@ TEST(ffb_dualsense_throttle_trigger) {
     c.throttle_buzz = 1;
     CHECK(ffb::throttle_trigger_effect(s, c)[2] == 63);
     c.throttle_buzz = 0;
+    CHECK(ffb::throttle_trigger_effect(s, c) == spring); // no buzz: the resistance stays
+    c.throttle_force = 0;
     CHECK(ffb::throttle_trigger_effect(s, c) == ffb::trigger_off());
+    s.traction = 0, c.throttle_buzz = 0.5f;
+    CHECK(ffb::throttle_trigger_effect(s, c) == ffb::trigger_off()); // no resistance: free until the edge of grip
+    s.traction = 1, c.throttle_force = 0.3f;
     c.throttle_buzz = 0.5f;
     c.triggers = false;
     CHECK(ffb::throttle_trigger_effect(s, c) == ffb::trigger_off());
@@ -255,7 +263,7 @@ TEST(ffb_wheel_rerun_before_driver_length_ends) {
 
 TEST(ffb_config_roundtrip) {
     IniDocument ini = IniDocument::parse("[ffb]\nenabled = off\nwheel = off\nstrength = 5\nspring = 0.3\ninvert = on\n"
-                                         "wheel_mode = GT3\nsteering = 0.25\nundersteer = 7\nthrottle_buzz = 0.2\n");
+                                         "wheel_mode = GT3\nsteering = 0.25\nundersteer = 7\nthrottle_buzz = 0.2\nthrottle_force = 0.45\n");
     ForceFeedbackConfig c = ForceFeedbackConfig::load(ini);
     CHECK(!c.enabled && !c.wheel && c.triggers && c.invert);
     CHECK(c.strength == 2.0f && c.understeer == 1.0f); // clamped
@@ -264,7 +272,7 @@ TEST(ffb_config_roundtrip) {
     ForceFeedbackConfig d = ForceFeedbackConfig::load(out);
     CHECK(!d.enabled && !d.wheel && d.invert && std::fabs(d.spring - 0.3f) < 1e-3f);
     CHECK(d.gt3_wheel() && std::fabs(d.steering - 0.25f) < 1e-3f && d.understeer == 1.0f);
-    CHECK(std::fabs(d.throttle_buzz - 0.2f) < 1e-3f);
+    CHECK(std::fabs(d.throttle_buzz - 0.2f) < 1e-3f && std::fabs(d.throttle_force - 0.45f) < 1e-3f);
     CHECK(ForceFeedbackConfig::load(IniDocument::parse("[ffb]\nwheel_mode = sideways\n")).wheel_mode == "auto");
     CHECK(ForceFeedbackConfig::load(IniDocument::parse("[ffb]\nwheel_mode = modern\n")).wheel_mode == "modern");
 }
@@ -275,9 +283,11 @@ TEST(ffb_nonfinite_trigger_settings_use_defaults) {
         IniDocument ini;
         ini.set("ffb", "trigger_force", value);
         ini.set("ffb", "throttle_buzz", value);
+        ini.set("ffb", "throttle_force", value);
         const auto c = ForceFeedbackConfig::load(ini);
         CHECK(c.trigger_force == defaults.trigger_force);
         CHECK(c.throttle_buzz == defaults.throttle_buzz);
+        CHECK(c.throttle_force == defaults.throttle_force);
     }
 }
 

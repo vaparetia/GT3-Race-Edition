@@ -9,11 +9,12 @@
 // (pause, menus, screen change). Configuration, [ffb] in config.ini:
 //
 //   enabled  = on      ; master switch
-//   triggers = on      ; DualSense brake resistance and throttle buzz / Xbox impulse triggers
+//   triggers = on      ; DualSense brake and throttle resistance, ABS pulse and throttle buzz / Xbox impulse triggers
 //   wheel    = on      ; wheel force feedback (spring + steering force)
 //   strength = 1.0     ; overall wheel force (0..2)
 //   spring   = 0.6     ; self-centring spring at speed (0..1)
 //   trigger_force = 0.6 ; DualSense brake resistance, Xbox brake trigger's ABS throb (0..1, 0: none)
+//   throttle_force = 0.3 ; DualSense throttle resistance (0..1, 0: none)
 //   throttle_buzz = 0.5 ; the throttle trigger's buzz at the edge of grip, DualSense and Xbox (0..1, 0: none)
 //   invert   = off     ; flip the wheel's steering force direction
 
@@ -47,6 +48,7 @@ struct ForceFeedbackState {
 struct ForceFeedbackConfig {
     bool enabled = true, triggers = true, wheel = true, invert = false;
     float strength = 1.0f, spring = 0.6f, trigger_force = 0.6f;
+    float throttle_force = 0.3f; // the DualSense throttle trigger's resistance, 0..1: lighter than the brake's
     float throttle_buzz = 0.5f; // the DualSense throttle trigger's buzz at full traction level, 0..1
     float steering = 1.0f;   // the steering force's share of `strength`, 0..1 (0: the spring alone)
     float understeer = 0.5f; // Modern: how much of the wheel's force goes at full understeer, 0..1
@@ -67,7 +69,8 @@ TriggerEffect trigger_off();
 TriggerEffect trigger_resistance(float start, float force);
 // Vibration at `hz` with amplitude 0..1, from `start`.
 TriggerEffect trigger_vibration(float start, int hz, float amplitude);
-// What the brake and throttle triggers should do for a state (pure; unit-tested). The throttle's takes
+// What the brake and throttle triggers should do for a state (pure; unit-tested). A trigger plays one effect
+// at a time, so the ABS pulse and the buzz take the resistance's place while they last. The throttle's takes
 // `s.traction` as felt_traction gives it: in steps of kThrottleStep, each a new packet.
 TriggerEffect brake_trigger_effect(const ForceFeedbackState& s, const ForceFeedbackConfig& c);
 TriggerEffect throttle_trigger_effect(const ForceFeedbackState& s, const ForceFeedbackConfig& c);
@@ -76,6 +79,7 @@ TriggerEffect throttle_trigger_effect(const ForceFeedbackState& s, const ForceFe
 // buzz is a kick that moves the trigger, which moves the throttle, which moves the slip. Felt, it rises in
 // kThrottleRiseSeconds and falls in kThrottleFallSeconds, starts at kThrottleStep, and once started stays
 // on until the raw level has been 0 for kThrottleHoldSeconds.
+constexpr float kThrottleStart = 0.1f; // where its buzz and resistance begin, 0..1 of the travel
 constexpr int kThrottleHz = 60; // a higher buzz moves the trigger less for the same strength
 constexpr float kThrottleStep = 0.125f, kThrottleRiseSeconds = 0.1f, kThrottleFallSeconds = 0.25f,
                 kThrottleHoldSeconds = 0.3f;
@@ -146,6 +150,7 @@ private:
         SDL_Gamepad* gamepad = nullptr;
         bool active = false;
         bool sent_triggers = false;  // a DS5 trigger packet is in effect
+        bool triggers_failed = false; // a refused trigger packet is logged (send_triggers)
         ffb::TriggerEffect sent_left{}, sent_right{}; // its trigger blocks
         u8 rumble_low = 0, rumble_high = 0; // the motors SDL plays (rumbling), since rumble_ticks
         Uint64 rumble_ticks = 0;            // SDL_GetTicks()

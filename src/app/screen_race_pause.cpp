@@ -245,6 +245,8 @@ bool RaceScreen::menu_pointer(App& app) {
     using K = PointerInput::Action::Kind;
     const SDL_FRect f = menu_frame_;
     for (const PointerInput::Action& a : menu_pointer_.take()) {
+        // The song panel, drawn over the pause window and the lists: a tap on it skips, as L1 / R1 do.
+        if (paused_ && !photo_ && !replay_opts_open_ && song_panel_tap(app, a)) continue;
         if ((a.kind != K::Hover && a.kind != K::Click) || ((f.w <= 0 || f.h <= 0) && !sport_menus() && !sport_pause())) continue;
         const bool tap = a.kind == K::Click;
         const float mx = (a.x - f.x) * 640.0f / f.w, my = 448.0f - (a.y - f.y) * 448.0f / f.h; // menu units, y up
@@ -285,6 +287,17 @@ bool RaceScreen::menu_pointer(App& app) {
         }
     }
     return false;
+}
+
+// A click on the song panel (draw_song): its left half the previous song, its right half the next.
+// False when `a` is anything else.
+bool RaceScreen::song_panel_tap(App& app, const PointerInput::Action& a) {
+    const SongPanel& sp = song_panel_;
+    if (a.kind != PointerInput::Action::Kind::Click || sp.w <= 0 || a.x < sp.x || a.x >= sp.x + sp.w || a.y < sp.y ||
+        a.y >= sp.y + sp.h)
+        return false;
+    skip_song(app, a.x < sp.x + sp.w / 2 ? -1 : 1);
+    return true;
 }
 
 // Online the pause window does not pause: say so above it.
